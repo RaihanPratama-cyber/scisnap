@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SciSnap — AI STEM Tutor</title>
+<style>
+  :root { --bg:#eaf4fb; --ink:#234a63; --accent:#5e93bb; --card:#fff; --line:#c9dbe8; --good:#1e7d4f; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { text-align:center; padding:28px 16px 8px; }
+  header h1 { margin:0; font-size:2rem; }
+  header p { margin:6px 0 0; color:#4a6b82; }
+  .tabs { display:flex; gap:8px; justify-content:center; padding:16px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:#fff; color:var(--ink); padding:10px 18px; border-radius:999px; cursor:pointer; font-size:1rem; }
+  .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { max-width:760px; margin:0 auto 40px; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
+  .card h2 { margin-top:0; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:1rem; margin:6px 0 12px; }
+  button.primary { background:var(--accent); color:#fff; border:0; padding:11px 20px; border-radius:8px; font-size:1rem; cursor:pointer; }
+  button.ghost { background:#fff; border:1px solid var(--line); color:var(--ink); padding:9px 16px; border-radius:8px; cursor:pointer; }
+  .opt { display:block; width:100%; text-align:left; margin:6px 0; padding:11px 14px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; font-size:1rem; color:var(--ink); }
+  .opt.correct { border-color:var(--good); background:#e6f4ec; }
+  .opt.wrong { border-color:var(--bad); background:#fdecea; }
+  .opt:disabled { cursor:default; }
+  .muted { color:#5b7a90; font-size:.92rem; }
+  .steps li { margin-bottom:6px; }
+  .score { font-size:1.4rem; font-weight:700; }
+  .pill { display:inline-block; background:#eaf4fb; border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:.85rem; margin:2px; }
+  footer { text-align:center; color:#5b7a90; font-size:.85rem; padding:0 16px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔬 SciSnap — AI STEM Tutor</h1>
+  <p>Learn physics, maths, biology and chemistry with a tutor that explains, solves and quizzes — offline, free, no sign-up.</p>
+</header>
+<nav class="tabs">
+  <button class="active" data-tab="explain">Explain a concept</button>
+  <button data-tab="solve">Solve a problem</button>
+  <button data-tab="quiz">Take a quiz</button>
+  <button data-tab="plan">My study plan</button>
+</nav>
+<main>
+  <section class="card" id="tab-explain">
+    <h2>Explain a concept</h2>
+    <p class="muted">Try: <i>ohm's law</i>, <i>quadratic</i>, <i>photosynthesis</i>, <i>motion</i>, <i>atom</i>.</p>
+    <input id="explain-q" type="text" placeholder="What do you want to understand? e.g. how does ohm's law work?" value="how does ohm's law work?">
+    <button class="primary" onclick="doExplain()">Explain it</button>
+    <div id="explain-out" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card" id="tab-solve" hidden>
+    <h2>Solve a problem</h2>
+    <select id="solver" onchange="showSolver()">
+      <option value="ohm">Ohm's law — V = I × R</option>
+      <option value="quad">Quadratic equation — ax² + bx + c = 0</option>
+      <option value="kin">Motion — v = u + at</option>
+      <option value="conv">Unit converter</option>
+    </select>
+    <div id="solver-fields"></div>
+    <button class="primary" onclick="doSolve()">Solve</button>
+    <div id="solve-out" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card" id="tab-quiz" hidden>
+    <h2>Adaptive quiz</h2>
+    <p class="muted">Six questions — easy, medium and hard mixed. Hints cost nothing, but the study plan remembers them.</p>
+    <label>Subject
+      <select id="quiz-subject">
+        <option value="">All subjects</option>
+        <option>Physics</option><option>Mathematics</option>
+        <option>Biology</option><option>Chemistry</option>
+      </select>
+    </label>
+    <button class="primary" onclick="startQuiz()">Start quiz</button>
+    <div id="quiz-out" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card" id="tab-plan" hidden>
+    <h2>My study plan</h2>
+    <p class="muted">Finish a quiz first — your plan is built from your answers and the hints you used. Progress is stored only in this browser (localStorage).</p>
+    <div id="plan-out"><p>Take a quiz to generate your personalised plan.</p></div>
+  </section>
+</main>
+<footer>SciSnap 1.0.0 · Built for the STEM2Connect AI Hackathon 2026 (Education track) · Runs fully offline · No data leaves your device</footer>
+
+<script>
+const CONCEPTS = {
+  ohm: { title:"Ohm's Law", subject:"Physics", summary:"Voltage equals current times resistance: V = I × R.",
+    steps:["Identify what you know: voltage V (volts), current I (amps), resistance R (ohms).","Pick the rearranged form you need: V = I × R, I = V / R, or R = V / I.","Substitute the numbers, keeping the units consistent.","Check the answer: doubling the resistance halves the current at fixed voltage."],
+    example:"A 12 V battery drives 2 A through a resistor. R = V / I = 12 / 2 = 6 ohms.",
+    keywords:["ohm","voltage","current","resistance","circuit","volt","ampere"] },
+  quadratic: { title:"Quadratic Equations", subject:"Mathematics", summary:"A quadratic ax² + bx + c = 0 is solved with the quadratic formula.",
+    steps:["Write the equation in standard form ax² + bx + c = 0 and read off a, b, c.","Compute the discriminant D = b² − 4ac.","If D > 0 there are two real roots, D = 0 one repeated root, D < 0 no real roots.","Apply x = (−b ± √D) / (2a) and simplify."],
+    example:"x² − 5x + 6 = 0: D = 25 − 24 = 1, so x = (5 ± 1) / 2 = 3 or 2.",
+    keywords:["quadratic","parabola","roots","discriminant","equation","polynomial"] },
+  photosynthesis: { title:"Photosynthesis", subject:"Biology", summary:"Plants turn light, water and carbon dioxide into glucose and oxygen.",
+    steps:["Light energy is captured by chlorophyll in the leaves.","Water is split, releasing oxygen as a by-product.","Carbon dioxide from the air is fixed into glucose.","Overall: 6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂."],
+    example:"A plant in bright light produces more oxygen bubbles per minute than one in shade.",
+    keywords:["photosynthesis","plant","chlorophyll","glucose","oxygen","leaf"] },
+  kinematics: { title:"Motion (Kinematics)", subject:"Physics", summary:"Constant-acceleration motion is described by v = u + at and s = ut + ½at².",
+    steps:["List u (initial velocity), v (final velocity), a (acceleration), t (time), s (distance).","Choose the equation that contains the unknown and the knowns.","Substitute with consistent units (m, s, m/s, m/s²).","Sanity-check: distance must grow when time or speed grows."],
+    example:"A car accelerates from rest at 2 m/s² for 5 s: v = 0 + 2 × 5 = 10 m/s.",
+    keywords:["velocity","acceleration","motion","speed","distance","kinematics"] },
+  atom: { title:"Atomic Structure", subject:"Chemistry", summary:"An atom has a nucleus of protons and neutrons, with electrons in shells around it.",
+    steps:["The atomic number Z is the number of protons; it defines the element.","The mass number A = protons + neutrons.","Electrons fill shells: 2 in the first, 8 in the second, 8 in the third.","Ions form when atoms gain or lose electrons; isotopes differ in neutrons."],
+    example:"Oxygen (Z = 8, A = 16) has 8 protons, 8 neutrons and 8 electrons (2, 6).",
+    keywords:["atom","proton","neutron","electron","element","periodic","nucleus"] }
+};
+
+const BANK = [
+  {id:1, subject:"Physics", d:1, q:"What is the unit of electric current?", o:["Volt","Ampere","Ohm","Watt"], a:1, h:"It is named after André-Marie Ampère.", e:"Current is measured in amperes (A)."},
+  {id:2, subject:"Physics", d:1, q:"A 12 V battery drives 3 A through a resistor. What is the resistance?", o:["4 ohms","36 ohms","9 ohms","0.25 ohms"], a:0, h:"Use R = V / I.", e:"R = 12 / 3 = 4 ohms."},
+  {id:3, subject:"Physics", d:2, q:"A car accelerates from rest at 2 m/s² for 5 s. What is its final speed?", o:["7 m/s","10 m/s","2.5 m/s","25 m/s"], a:1, h:"Use v = u + at with u = 0.", e:"v = 0 + 2 × 5 = 10 m/s."},
+  {id:4, subject:"Physics", d:3, q:"If the resistance in a circuit doubles while voltage stays the same, current…", o:["doubles","halves","stays the same","becomes zero"], a:1, h:"I = V / R: current is inversely proportional to R.", e:"Halving the denominator halves the current."},
+  {id:5, subject:"Mathematics", d:1, q:"Solve: x² − 5x + 6 = 0. One root is 2. What is the other?", o:["1","3","6","−3"], a:1, h:"The roots multiply to 6.", e:"Roots are 2 and 3, since (x−2)(x−3) = x² − 5x + 6."},
+  {id:6, subject:"Mathematics", d:2, q:"What is the discriminant of x² + 4x + 4 = 0?", o:["0","4","16","32"], a:0, h:"D = b² − 4ac = 16 − 16.", e:"D = 0, so there is one repeated root, x = −2."},
+  {id:7, subject:"Mathematics", d:3, q:"How many real roots does 2x² + 3x + 5 = 0 have?", o:["Two","One","None","Infinitely many"], a:2, h:"Check the sign of b² − 4ac.", e:"D = 9 − 40 = −31 < 0, so there are no real roots."},
+  {id:8, subject:"Biology", d:1, q:"Which pigment captures light energy in photosynthesis?", o:["Melanin","Chlorophyll","Haemoglobin","Carotene"], a:1, h:"It is what makes leaves green.", e:"Chlorophyll in chloroplasts absorbs sunlight."},
+  {id:9, subject:"Biology", d:2, q:"What gas is released as a by-product of photosynthesis?", o:["Carbon dioxide","Nitrogen","Oxygen","Hydrogen"], a:2, h:"It comes from splitting water molecules.", e:"Oxygen (O₂) is released when water is split."},
+  {id:10, subject:"Chemistry", d:1, q:"How many protons does oxygen (atomic number 8) have?", o:["6","8","16","10"], a:1, h:"Atomic number = number of protons.", e:"Oxygen has 8 protons."},
+  {id:11, subject:"Chemistry", d:2, q:"How many electrons are in the outer shell of oxygen (2, 6)?", o:["2","6","8","4"], a:1, h:"The second number in the shell notation is the outer shell.", e:"Oxygen has 6 outer-shell electrons, so it needs 2 more for a full shell."},
+  {id:12, subject:"Chemistry", d:3, q:"Which pair are isotopes of each other?", o:["C-12 and C-14","O-16 and N-14","H-1 and He-2","Na-23 and Mg-24"], a:0, h:"Isotopes share the same element but differ in neutrons.", e:"C-12 and C-14 are both carbon with different neutron counts."}
+];
+
+let quiz = null, qi = 0, score = 0, hintsUsed = new Set(), answers = {};
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.querySelectorAll("main section").forEach(s => s.hidden = true);
+  document.getElementById("tab-" + b.dataset.tab).hidden = false;
+});
+
+function doExplain() {
+  const q = document.getElementById("explain-q").value.toLowerCase();
+  const words = q.split(/\W+/);
+  let best = null, bestScore = 0;
+  for (const [k, c] of Object.entries(CONCEPTS)) {
+    let s = c.keywords.filter(w => words.includes(w)).length + (q.includes(k) ? 2 : 0);
+    if (s > bestScore) { best = c; bestScore = s; }
+  }
+  const out = document.getElementById("explain-out");
+  if (!best) { out.innerHTML = "<p>Sorry — I don't have that concept yet. Try ohm's law, quadratic, photosynthesis, motion or atom.</p>"; return; }
+  out.innerHTML = `<span class="pill">${best.subject}</span><h3>${best.title}</h3><p><b>${best.summary}</b></p>
+    <ol class="steps">${best.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+    <p><b>Worked example:</b> ${best.example}</p>`;
+}
+
+function showSolver() {
+  const kind = document.getElementById("solver").value;
+  const f = document.getElementById("solver-fields");
+  const num = (id, label, val="") => `<label>${label}<input id="${id}" type="number" step="any" value="${val}" placeholder="leave blank for the unknown"></label>`;
+  if (kind === "ohm") f.innerHTML = num("v","Voltage V (volts)","12") + num("i","Current I (amps)","2") + num("r","Resistance R (ohms)");
+  if (kind === "quad") f.innerHTML = num("a","a","1") + num("b","b","-5") + num("c","c","6");
+  if (kind === "kin") f.innerHTML = num("u","Initial velocity u (m/s)","0") + num("acc","Acceleration a (m/s²)","2") + num("t","Time t (s)","5");
+  if (kind === "conv") f.innerHTML = `<label>Value<input id="cv" type="number" step="any" value="2"></label>
+    <label>From<select id="cf"><option>km</option><option>m</option><option>cm</option><option>kg</option><option>g</option><option>C</option></select></label>
+    <label>To<select id="ct"><option>m</option><option>km</option><option>cm</option><option>kg</option><option>g</option><option>F</option></select></label>`;
+  document.getElementById("solve-out").innerHTML = "";
+}
+showSolver();
+
+function val(id) { const el = document.getElementById(id); return el && el.value !== "" ? parseFloat(el.value) : null; }
+
+function doSolve() {
+  const kind = document.getElementById("solver").value;
+  const out = document.getElementById("solve-out");
+  try {
+    if (kind === "ohm") {
+      const v = val("v"), i = val("i"), r = val("r");
+      const known = [v, i, r].filter(x => x !== null).length;
+      if (known !== 2) throw new Error("Fill in exactly two values — leave the unknown blank.");
+      out.innerHTML = v === null ? `<p class="score">V = ${(i*r).toFixed(2)} volts</p><p class="muted">Formula: V = I × R</p>`
+        : i === null ? `<p class="score">I = ${(v/r).toFixed(2)} amps</p><p class="muted">Formula: I = V / R</p>`
+        : `<p class="score">R = ${(v/i).toFixed(2)} ohms</p><p class="muted">Formula: R = V / I</p>`;
+    }
+    if (kind === "quad") {
+      const a = val("a"), b = val("b"), c = val("c");
+      if ([a,b,c].some(x => x === null) || a === 0) throw new Error("Enter a, b and c (a must not be 0).");
+      const D = b*b - 4*a*c;
+      out.innerHTML = D < 0 ? `<p class="score">No real roots</p><p class="muted">Discriminant D = ${D} &lt; 0.</p>`
+        : D === 0 ? `<p class="score">x = ${(-b/(2*a)).toFixed(2)}</p><p class="muted">One repeated root (D = 0).</p>`
+        : `<p class="score">x = ${((-b-Math.sqrt(D))/(2*a)).toFixed(2)} or ${((-b+Math.sqrt(D))/(2*a)).toFixed(2)}</p><p class="muted">Discriminant D = ${D}.</p>`;
+    }
+    if (kind === "kin") {
+      const u = val("u"), a = val("acc"), t = val("t");
+      if ([u,a,t].some(x => x === null)) throw new Error("Enter u, a and t.");
+      out.innerHTML = `<p class="score">v = ${(u + a*t).toFixed(2)} m/s</p><p class="muted">Formula: v = u + at. Distance s = ${(u*t + 0.5*a*t*t).toFixed(2)} m.</p>`;
+    }
+    if (kind === "conv") {
+      const L = {m:1, km:1000, cm:0.01}, M = {kg:1, g:0.001};
+      const v = val("cv"), f = document.getElementById("cf").value, t = document.getElementById("ct").value;
+      let res;
+      if (f in L && t in L) res = v * L[f] / L[t];
+      else if (f in M && t in M) res = v * M[f] / M[t];
+      else if (f === "C" && t === "F") res = v * 9/5 + 32;
+      else throw new Error("That conversion is not supported — try km↔m, kg↔g or °C↔°F.");
+      out.innerHTML = `<p class="score">${v} ${f} = ${res.toFixed(2)} ${t}</p>`;
+    }
+  } catch (e) { out.innerHTML = `<p style="color:var(--bad)">${e.message}</p>`; }
+}
+
+function startQuiz() {
+  const subj = document.getElementById("quiz-subject").value;
+  const pool = BANK.filter(q => !subj || q.subject === subj);
+  const picked = [];
+  [1,2,3].forEach(d => picked.push(...pool.filter(q => q.d === d).sort(() => Math.random() - .5).slice(0, 2)));
+  quiz = picked.sort(() => Math.random() - .5).slice(0, 6);
+  qi = 0; score = 0; hintsUsed = new Set(); answers = {};
+  renderQ();
+}
+
+function renderQ() {
+  const out = document.getElementById("quiz-out");
+  if (qi >= quiz.length) { finishQuiz(); return; }
+  const q = quiz[qi];
+  out.innerHTML = `<p><b>Question ${qi+1} of ${quiz.length}</b> · <span class="pill">${q.subject}</span> <span class="pill">${["","Easy","Medium","Hard"][q.d]}</span></p>
+    <p><b>${q.q}</b></p>
+    ${q.o.map((o, i) => `<button class="opt" onclick="answerQ(${i}, this)">${o}</button>`).join("")}
+    <p><button class="ghost" onclick="showHint()">💡 Show hint</button> <span id="hint" class="muted"></span></p>
+    <p id="qfb" class="muted"></p>`;
+}
+
+function showHint() {
+  hintsUsed.add(quiz[qi].id);
+  document.getElementById("hint").textContent = "Hint: " + quiz[qi].h;
+}
+
+function answerQ(choice, btn) {
+  const q = quiz[qi];
+  answers[q.id] = choice;
+  const correct = choice === q.a;
+  if (correct) score++;
+  document.querySelectorAll(".opt").forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.a) b.classList.add("correct");
+    else if (i === choice) b.classList.add("wrong");
+  });
+  document.getElementById("qfb").innerHTML = (correct ? "✅ Correct! " : "❌ Not quite. ") + q.e
+    + ` <button class="ghost" onclick="qi++; renderQ()">Next →</button>`;
+}
+
+function finishQuiz() {
+  const pct = Math.round(score / quiz.length * 100);
+  const level = pct >= 80 ? "Excellent" : pct >= 60 ? "Good" : "Keep practising";
+  const weak = [...new Set(quiz.filter(q => answers[q.id] !== q.a).map(q => q.subject))];
+  localStorage.setItem("scisnap_last", JSON.stringify({score, total: quiz.length, pct, weak, hints: [...hintsUsed]}));
+  document.getElementById("quiz-out").innerHTML =
+    `<p class="score">You scored ${score} / ${quiz.length} (${pct}%) — ${level}</p>
+     <p>Weak areas: ${weak.length ? weak.join(", ") : "none — great work!"}</p>
+     <p>Hints used: ${hintsUsed.size}</p>
+     <button class="primary" onclick="showPlan()">See my study plan →</button>`;
+  showPlan();
+}
+
+function showPlan() {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
+  document.querySelector('[data-tab="plan"]').classList.add("active");
+  document.querySelectorAll("main section").forEach(s => s.hidden = true);
+  document.getElementById("tab-plan").hidden = false;
+  const last = JSON.parse(localStorage.getItem("scisnap_last") || "null");
+  const out = document.getElementById("plan-out");
+  if (!last) { out.innerHTML = "<p>Take a quiz to generate your personalised plan.</p>"; return; }
+  const steps = last.weak.length
+    ? last.weak.map(s => `<li>Review <b>${s}</b> — re-read the concept explainer, then retry the quiz.</li>`).join("")
+    : "<li>Try the hard questions in every subject to stretch further.</li>";
+  out.innerHTML = `<p class="score">Last quiz: ${last.score} / ${last.total} (${last.pct}%)</p>
+    <h3>Your next steps</h3><ol class="steps">${steps}
+    ${last.hints ? `<li>You used ${last.hints} hint(s) — retry those questions without hints.</li>` : ""}</ol>
+    <p class="muted">Tip: 15 minutes a day beats one long cram session. Come back tomorrow and retake the quiz.</p>`;
+}
+
+doExplain();
+</script>
+</body>
+</html>
